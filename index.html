@@ -8,6 +8,7 @@
   <!-- SEO Meta Tags -->
   <meta name="description" content="Nido es un gestor financiero personal PWA e inteligente. Presupuestos, gastos, ingresos e inversiones bajo tu propio control y 100% privado.">
   <meta name="theme-color" content="#0a0f1d">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; connect-src 'self' https://www.googleapis.com https://accounts.google.com; img-src 'self' data:; frame-src https://accounts.google.com;">
   
   <!-- Apple PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -42,6 +43,7 @@
           <h1>Nido</h1>
           <span class="sub-text">Finanzas Personales</span>
         </div>
+        <span id="demo-badge" class="demo-badge">DEMO</span>
       </div>
       
       <!-- Sync Controls -->
@@ -74,6 +76,20 @@
       
       <!-- TAB: DASHBOARD -->
       <section id="tab-dashboard" class="tab-panel active">
+        <!-- Demo Mode Banner -->
+        <div id="demo-banner" class="demo-banner">
+          <div class="demo-banner-content">
+            <div class="demo-banner-icon">✨</div>
+            <div class="demo-banner-text">
+              <span class="demo-banner-title">Datos de Ejemplo</span>
+              <span class="demo-banner-subtitle">Explora cómo funciona Nido con datos ficticios</span>
+            </div>
+          </div>
+          <button id="btn-start-real" class="btn btn-primary btn-glow">
+            🚀 Empezar con Mis Datos
+          </button>
+        </div>
+
         <!-- Net Worth Card -->
         <div class="card net-worth-card">
           <div class="card-glow"></div>
@@ -309,6 +325,54 @@
           <button type="submit" class="btn btn-primary">Actualizar</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Modal: Onboarding (Demo → Real) -->
+  <dialog id="dialog-onboarding" class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header row row-between">
+        <h3>¡Bienvenido a Nido!</h3>
+        <button class="btn-close" id="btn-close-onboarding-dialog">×</button>
+      </div>
+      <div class="modal-body onboarding-body">
+        <span class="onboarding-icon">🏠</span>
+        <h4>Los datos de ejemplo se borrarán y empezarás tu registro financiero personal desde cero.</h4>
+        
+        <div class="onboarding-features">
+          <div class="onboarding-feature">
+            <span class="onboarding-feature-icon">🔒</span>
+            <div class="onboarding-feature-text">
+              <strong>100% Privado</strong>
+              <span>Tus datos nunca salen de tu dispositivo</span>
+            </div>
+          </div>
+          <div class="onboarding-feature">
+            <span class="onboarding-feature-icon">📊</span>
+            <div class="onboarding-feature-text">
+              <strong>Seguimiento Inteligente</strong>
+              <span>Gastos, ingresos e inversiones en un solo lugar</span>
+            </div>
+          </div>
+          <div class="onboarding-feature">
+            <span class="onboarding-feature-icon">☁️</span>
+            <div class="onboarding-feature-text">
+              <strong>Sincronización Opcional</strong>
+              <span>Conecta Google Drive cuando quieras</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="onboarding-budget-group">
+          <label for="onboarding-budget-input">¿Cuál es tu presupuesto mensual? (opcional)</label>
+          <input type="number" step="100" id="onboarding-budget-input" placeholder="Ej. $5,000">
+        </div>
+
+        <div class="onboarding-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-onboarding">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-glow" id="btn-confirm-onboarding">🚀 ¡Empezar!</button>
+        </div>
+      </div>
     </div>
   </dialog>
 

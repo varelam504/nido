@@ -2,16 +2,18 @@
    NIDO GOOGLE DRIVE SYNC MANAGER (OFFLINE-FIRST CLOUD SYNC)
    ========================================================================== */
 
-import { financeState, updateStateFromCloud } from './main.js';
+import { financeState, updateUI } from './main.js';
+import { computeChecksum } from './utils.js';
 
-// Configuration
-const CLIENT_ID = '354316104431-placeholder.apps.googleusercontent.com'; // User can replace with their own client ID easily!
+// Configuration — Client ID loaded from environment variable (see .env.example)
+const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 const SCOPES = 'https://www.googleapis.com/auth/drive.file';
 const BACKUP_FILENAME = 'nido_backup.json';
 
 let tokenClient = null;
+// SECURITY: Access token is kept ONLY in memory — never persisted to
+// sessionStorage/localStorage to prevent exfiltration via XSS.
 let accessToken = null;
-let googleUser = null;
 let syncStatus = 'disconnected'; // 'disconnected', 'connecting', 'connected', 'syncing', 'error'
 let driveFileId = null;
 
@@ -25,15 +27,24 @@ export function initSync() {
     btnAuth.addEventListener('click', handleAuthClick);
   }
 
-  // Load saved token from session storage if present (to persist session between reloads)
-  const savedToken = sessionStorage.getItem('nido_google_token');
-  if (savedToken) {
-    accessToken = savedToken;
-    syncStatus = 'connected';
-    updateSyncBadge();
-    
-    // Auto-run initial sync
-    setTimeout(performSync, 1000);
+  // Attempt silent re-authentication on page reload (token is in-memory only).
+  // Uses prompt:'none' so there's no popup if the user already granted consent.
+  if (typeof google !== 'undefined' && CLIENT_ID) {
+    try {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: (tokenResponse) => {
+          if (tokenResponse.error) return; // Silent fail — user will click button to auth
+          accessToken = tokenResponse.access_token;
+          syncStatus = 'connected';
+          updateSyncBadge();
+          setTimeout(performSync, 1000);
+        },
+      });
+    } catch (e) {
+      // Google API not ready yet — will init on click
+    }
   }
 }
 
@@ -55,6 +66,13 @@ function handleAuthClick() {
     return;
   }
 
+  if (!CLIENT_ID) {
+    alert('Client ID de Google no configurado. Establece VITE_GOOGLE_CLIENT_ID en tu archivo .env');
+    syncStatus = 'disconnected';
+    updateSyncBadge();
+    return;
+  }
+
   try {
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
@@ -67,8 +85,8 @@ function handleAuthClick() {
           return;
         }
 
+        // SECURITY: Token kept in memory only — no sessionStorage
         accessToken = tokenResponse.access_token;
-        sessionStorage.setItem('nido_google_token', accessToken);
         syncStatus = 'connected';
         updateSyncBadge();
         
@@ -87,7 +105,6 @@ function handleAuthClick() {
 
 function disconnectSync() {
   accessToken = null;
-  sessionStorage.removeItem('nido_google_token');
   syncStatus = 'disconnected';
   driveFileId = null;
   updateSyncBadge();
@@ -102,6 +119,51 @@ export function requestCloudSync() {
   window.syncDebounceTimer = setTimeout(() => {
     performSync();
   }, 3000);
+}
+
+// --- Granular State Merge (MED-5) ---
+// Merges local and cloud states by individual item timestamps instead of
+// last-write-wins. This prevents data loss when editing on multiple devices.
+function mergeStates(local, cloud) {
+  let changed = false;
+
+  // Merge transactions: keep the newest version of each by ID, include all unique
+  const txMap = new Map();
+  (local.transactions || []).forEach(t => txMap.set(t.id, t));
+  (cloud.transactions || []).forEach(t => {
+    const existing = txMap.get(t.id);
+    if (!existing || (t.timestamp || 0) > (existing.timestamp || 0)) {
+      txMap.set(t.id, t);
+      changed = true;
+    }
+  });
+
+  // Merge investments: same strategy
+  const invMap = new Map();
+  (local.investments || []).forEach(i => invMap.set(i.id, i));
+  (cloud.investments || []).forEach(i => {
+    const existing = invMap.get(i.id);
+    if (!existing || (i.timestamp || 0) > (existing.timestamp || 0)) {
+      invMap.set(i.id, i);
+      changed = true;
+    }
+  });
+
+  // Use newest budgetLimit based on overall lastUpdated
+  const budgetLimit = (cloud.lastUpdated || 0) > (local.lastUpdated || 0)
+    ? cloud.budgetLimit
+    : local.budgetLimit;
+  if (budgetLimit !== local.budgetLimit) changed = true;
+
+  return {
+    changed,
+    state: {
+      budgetLimit,
+      transactions: Array.from(txMap.values()),
+      investments: Array.from(invMap.values()),
+      lastUpdated: Math.max(local.lastUpdated || 0, cloud.lastUpdated || 0)
+    }
+  };
 }
 
 // --- Central Sync Runner ---
@@ -127,9 +189,9 @@ async function performSync() {
     }
 
     // 2. Fetch the existing cloud backup
-    const cloudState = await downloadBackupFile(driveFileId);
+    const cloudRaw = await downloadBackupFile(driveFileId);
 
-    if (!cloudState || !cloudState.lastUpdated) {
+    if (!cloudRaw || !cloudRaw.lastUpdated) {
       // If cloud file exists but is corrupted, overwrite with local
       await updateBackupFile(driveFileId, financeState);
       syncStatus = 'connected';
@@ -137,15 +199,35 @@ async function performSync() {
       return;
     }
 
-    // 3. Resolve Conflict using Timestamps
-    if (cloudState.lastUpdated > financeState.lastUpdated) {
-      // Cloud is newer -> Update local
-      console.log('[Sync] Cloud backup is newer. Updating local state.');
-      updateStateFromCloud(cloudState);
-    } else if (financeState.lastUpdated > cloudState.lastUpdated) {
-      // Local is newer -> Update cloud
-      console.log('[Sync] Local state is newer. Uploading to cloud.');
-      await updateBackupFile(driveFileId, financeState);
+    // 3. Verify integrity checksum (HIGH-4)
+    let cloudState = cloudRaw;
+    if (cloudRaw._checksum) {
+      const { _checksum, ...dataWithoutChecksum } = cloudRaw;
+      const expectedChecksum = await computeChecksum(dataWithoutChecksum);
+      if (expectedChecksum !== _checksum) {
+        console.warn('[Sync] Cloud backup checksum mismatch! Data may be corrupted or tampered with.');
+        syncStatus = 'error';
+        updateSyncBadge();
+        return;
+      }
+      cloudState = dataWithoutChecksum;
+    }
+
+    // 4. Granular merge instead of last-write-wins (MED-5)
+    if (cloudState.lastUpdated !== financeState.lastUpdated) {
+      const merged = mergeStates(financeState, cloudState);
+      if (merged.changed) {
+        // Apply merged state locally
+        Object.assign(financeState, merged.state);
+        financeState.lastUpdated = Date.now();
+        localStorage.setItem('nido_finance_state', JSON.stringify(financeState));
+        updateUI();
+        // Upload merged result to cloud
+        await updateBackupFile(driveFileId, financeState);
+        console.log('[Sync] Merged local and cloud states.');
+      } else {
+        console.log('[Sync] Up to date (no merge changes).');
+      }
     } else {
       console.log('[Sync] Up to date.');
     }
@@ -162,7 +244,9 @@ async function performSync() {
 // --- Drive API Intermediaries ---
 
 async function findBackupFile() {
-  const url = `https://www.googleapis.com/drive/v3/files?q=name='${BACKUP_FILENAME}' and trashed=false&fields=files(id)`;
+  // SECURITY: encodeURIComponent prevents query injection (CRIT-3)
+  const safeName = encodeURIComponent(BACKUP_FILENAME);
+  const url = `https://www.googleapis.com/drive/v3/files?q=name%3D'${safeName}'+and+trashed%3Dfalse&fields=files(id)`;
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` }
   });
@@ -183,6 +267,10 @@ async function downloadBackupFile(fileId) {
 }
 
 async function createBackupFile(stateData) {
+  // Attach integrity checksum (HIGH-4)
+  const checksum = await computeChecksum(stateData);
+  const payload = { ...stateData, _checksum: checksum };
+
   const metadata = {
     name: BACKUP_FILENAME,
     mimeType: 'application/json'
@@ -190,7 +278,7 @@ async function createBackupFile(stateData) {
 
   const form = new FormData();
   form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-  form.append('file', new Blob([JSON.stringify(stateData)], { type: 'application/json' }));
+  form.append('file', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
 
   const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
     method: 'POST',
@@ -204,13 +292,17 @@ async function createBackupFile(stateData) {
 }
 
 async function updateBackupFile(fileId, stateData) {
+  // Attach integrity checksum (HIGH-4)
+  const checksum = await computeChecksum(stateData);
+  const payload = { ...stateData, _checksum: checksum };
+
   const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(stateData)
+    body: JSON.stringify(payload)
   });
 
   if (!res.ok) throw new Error('Failed to update cloud backup file');

@@ -261,43 +261,30 @@ h3 { font-size: 1.2rem; font-weight: 600; }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Cards (Glassmorphism + Premium Glow) */
+/* Cards (Clean Flat Design) */
 .card {
-  background-color: hsl(var(--bg-card) / 0.5);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  background-color: hsl(var(--bg-card));
   border: 1px solid hsl(var(--border-color));
   border-radius: 20px;
   padding: 20px;
   margin-bottom: 16px;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
   transition: var(--transition-smooth);
 }
 
 .card:hover {
   border-color: hsl(var(--primary) / 0.3);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3), 0 0 20px rgba(var(--primary-rgb), 0.02);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 
-/* Custom glow effect for high net worth card */
+/* Custom styling for high net worth card */
 .net-worth-card {
-  background: linear-gradient(135deg, hsl(var(--bg-card) / 0.7), hsl(224, 25%, 9%, 0.8));
+  background: linear-gradient(135deg, hsl(var(--bg-card)), hsl(224, 25%, 9%));
   border: 1.5px solid hsl(var(--primary) / 0.35);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2), 0 0 25px rgba(var(--primary-rgb), 0.05);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
   padding: 28px 20px;
-}
-
-.net-worth-card::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  right: -30%;
-  width: 250px;
-  height: 250px;
-  background: radial-gradient(circle, rgba(var(--primary-rgb), 0.08) 0%, transparent 70%);
-  pointer-events: none;
 }
 
 .card-label {
@@ -542,9 +529,7 @@ svg {
 }
 
 .modal-dialog::backdrop {
-  background-color: rgba(6, 9, 17, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(6, 9, 17, 0.95);
   animation: backdropFadeIn 0.3s ease-out;
 }
 
@@ -732,7 +717,7 @@ svg {
   }
 
   /* --- Grid Dashboard --- */
-  #tab-dashboard {
+  #tab-dashboard.active {
     display: grid;
     grid-template-columns: 1.15fr 0.85fr;
     grid-template-rows: auto auto auto;
@@ -757,7 +742,7 @@ svg {
     margin-bottom: 0;
   }
 
-  #tab-dashboard .chart-card {
+  #tab-dashboard.active .chart-card {
     grid-column: 2;
     grid-row: 1 / 4; /* Spans all rows on the right */
     margin-bottom: 0;
@@ -767,7 +752,7 @@ svg {
     height: 100%;
   }
 
-  #tab-dashboard .chart-card .chart-container {
+  #tab-dashboard.active .chart-card .chart-container {
     flex-direction: column;
     gap: 24px;
     margin-top: auto;
@@ -775,27 +760,32 @@ svg {
   }
 
   /* --- Grid Investments --- */
-  #tab-investments {
+  #tab-investments.active {
     display: grid;
     grid-template-columns: 1.15fr 0.85fr;
+    grid-template-rows: auto 1fr;
     gap: 20px;
+    padding-top: 10px; /* Give it a bit more breathing room from the top */
   }
 
-  #tab-investments .section-header {
+  #tab-investments.active .section-header {
     grid-column: 1 / -1;
+    grid-row: 1;
   }
 
   #investments-list-container {
     grid-column: 1;
+    grid-row: 2;
   }
 
-  #tab-investments .chart-card {
+  #tab-investments.active .chart-card {
     grid-column: 2;
+    grid-row: 2;
     margin-bottom: 0;
     height: fit-content;
   }
 
-  #tab-investments .chart-card .chart-container {
+  #tab-investments.active .chart-card .chart-container {
     flex-direction: column;
     gap: 24px;
   }
@@ -837,5 +827,243 @@ svg {
     flex-direction: column;
     align-items: center;
     gap: 12px;
+  }
+}
+
+/* ==========================================================================
+   DEMO MODE BANNER & ONBOARDING
+   ========================================================================== */
+
+/* Demo Banner */
+.demo-banner {
+  background: linear-gradient(135deg, hsl(224 22% 15%), hsl(224 25% 10%));
+  border: 1.5px solid hsl(var(--primary) / 0.4);
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.demo-banner-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.demo-banner-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.demo-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.demo-banner-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: hsl(var(--primary));
+  display: block;
+}
+
+.demo-banner-subtitle {
+  font-size: 0.8rem;
+  color: hsl(var(--text-secondary));
+  display: block;
+}
+
+/* CTA Button */
+.btn-glow {
+  position: relative;
+  white-space: nowrap;
+  box-shadow: 0 4px 15px rgba(var(--primary-rgb), 0.2);
+  transition: var(--transition-smooth);
+}
+.btn-glow:hover {
+  box-shadow: 0 6px 20px rgba(var(--primary-rgb), 0.35);
+  transform: translateY(-2px);
+}
+
+/* Demo Badge in Header */
+.demo-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: hsl(var(--primary) / 0.15);
+  color: hsl(var(--primary));
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid hsl(var(--primary) / 0.3);
+  margin-left: 10px;
+}
+
+/* Hide demo elements when not in demo mode */
+.demo-hidden {
+  display: none !important;
+}
+
+/* Transition when switching from demo to real */
+.demo-exit {
+  animation: demoFadeOut 0.4s ease-out forwards;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+@keyframes demoFadeOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+}
+
+/* Onboarding Dialog */
+.onboarding-body {
+  text-align: center;
+}
+
+.onboarding-icon {
+  font-size: 3.5rem;
+  margin-bottom: 16px;
+  display: block;
+}
+
+.onboarding-body h4 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: hsl(var(--text-secondary));
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.onboarding-features {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.onboarding-feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: hsl(var(--bg-base) / 0.6);
+  border-radius: 14px;
+  border: 1px solid hsl(var(--border-color));
+}
+
+.onboarding-feature-icon {
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.onboarding-feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.onboarding-feature-text strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: hsl(var(--text-primary));
+}
+
+.onboarding-feature-text span {
+  font-size: 0.78rem;
+  color: hsl(var(--text-secondary));
+}
+
+.onboarding-budget-group {
+  margin-bottom: 24px;
+}
+
+.onboarding-budget-group label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: hsl(var(--text-secondary));
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.onboarding-budget-group input {
+  font-family: var(--font-family);
+  background-color: hsl(var(--bg-base));
+  border: 1px solid hsl(var(--border-color));
+  color: hsl(var(--text-primary));
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  width: 100%;
+  text-align: center;
+  outline: none;
+  transition: var(--transition-smooth);
+}
+
+.onboarding-budget-group input:focus {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 14px rgba(var(--primary-rgb), 0.2);
+}
+
+.onboarding-budget-group input::placeholder {
+  color: hsl(var(--text-muted));
+  font-weight: 400;
+}
+
+.onboarding-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.onboarding-actions .btn {
+  flex: 1;
+  justify-content: center;
+  padding: 14px 20px;
+  font-size: 1rem;
+}
+
+/* Mobile responsive for demo banner */
+@media (max-width: 480px) {
+  .demo-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 16px;
+  }
+
+  .demo-banner-content {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .btn-glow {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Desktop grid adjustment for demo banner */
+@media (min-width: 800px) {
+  .demo-banner {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
   }
 }

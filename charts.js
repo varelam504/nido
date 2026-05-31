@@ -2,6 +2,8 @@
    NIDO LIGHTWEIGHT SVG FINANCIAL CHARTS MODULE (ZERO DEPENDENCIES)
    ========================================================================== */
 
+import { escapeHTML, formatCurrency } from './utils.js';
+
 // Financial HSL Palette matching style.css
 const CHART_COLORS = [
   'hsl(43, 96%, 56%)',   // Gold
@@ -81,7 +83,7 @@ export function renderExpensesChart(transactions) {
 
       svgContent += `
         <path d="${pathData}" fill="${cat.color}" class="chart-segment" style="transform-origin: 100px 100px; transition: transform 0.2s ease;">
-          <title>${cat.name}: ${formatCurrency(cat.amount)} (${Math.round(cat.percent * 100)}%)</title>
+          <title>${escapeHTML(cat.name)}: ${formatCurrency(cat.amount)} (${Math.round(cat.percent * 100)}%)</title>
         </path>
       `;
     }
@@ -90,7 +92,7 @@ export function renderExpensesChart(transactions) {
       <div class="legend-item">
         <span class="legend-dot" style="background: ${cat.color}"></span>
         <div class="row row-between" style="width: 100%">
-          <span>${cat.name}</span>
+          <span>${escapeHTML(cat.name)}</span>
           <span class="text-semibold" style="margin-left: auto;">${formatCurrency(cat.amount)} (${Math.round(cat.percent * 100)}%)</span>
         </div>
       </div>
@@ -163,7 +165,7 @@ export function renderInvestmentsChart(investments) {
 
       svgContent += `
         <path d="${pathData}" fill="${type.color}">
-          <title>${type.name}: ${formatCurrency(type.amount)} (${Math.round(type.percent * 100)}%)</title>
+          <title>${escapeHTML(type.name)}: ${formatCurrency(type.amount)} (${Math.round(type.percent * 100)}%)</title>
         </path>
       `;
     }
@@ -172,7 +174,7 @@ export function renderInvestmentsChart(investments) {
       <div class="legend-item">
         <span class="legend-dot" style="background: ${type.color}"></span>
         <div class="row row-between" style="width: 100%">
-          <span>${type.name}</span>
+          <span>${escapeHTML(type.name)}</span>
           <span class="text-semibold" style="margin-left: auto">${formatCurrency(type.amount)} (${Math.round(type.percent * 100)}%)</span>
         </div>
       </div>
@@ -200,9 +202,6 @@ function getCoordinatesForPercent(percent) {
 }
 
 // --- Formatter Utilities ---
-function formatCurrency(val) {
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(val);
-}
 
 function formatCompact(val) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', notation: 'compact' }).format(val);

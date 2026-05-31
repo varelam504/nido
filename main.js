@@ -4,18 +4,21 @@
 
 import { renderExpensesChart, renderInvestmentsChart } from './charts.js';
 import { initSync, requestCloudSync } from './sync.js';
+import { escapeHTML, generateId, validateFinanceState, formatCurrency } from './utils.js';
 
 // --- State Manager (Reactive Local State with timestamps) ---
 export let financeState = {
   budgetLimit: 2000,
   transactions: [],
   investments: [],
+  isDemo: true,
   lastUpdated: 0
 };
 
 // Default seed data for a stunning initial experience!
 const defaultSeedData = {
   budgetLimit: 1500,
+  isDemo: true,
   transactions: [
     { id: 't1', type: 'income', amount: 3500, category: 'Sueldo', description: 'Salario mensual', date: getRelativeDate(0), timestamp: Date.now() - 500000 },
     { id: 't2', type: 'expense', amount: 450, category: 'Vivienda', description: 'Renta / Servicios', date: getRelativeDate(-2), timestamp: Date.now() - 400000 },
@@ -41,7 +44,9 @@ export function loadLocalState() {
   const stored = localStorage.getItem('nido_finance_state');
   if (stored) {
     try {
-      financeState = JSON.parse(stored);
+      const parsed = JSON.parse(stored);
+      const { state: sanitized } = validateFinanceState(parsed);
+      financeState = sanitized || defaultSeedData;
     } catch (e) {
       console.error('Error parsing stored state', e);
       financeState = defaultSeedData;
@@ -65,8 +70,19 @@ export function saveLocalState(triggerSync = true) {
 
 // External update hook (used by Google Drive sync)
 export function updateStateFromCloud(newState) {
-  if (newState && newState.lastUpdated > financeState.lastUpdated) {
-    financeState = newState;
+  if (!newState || !newState.lastUpdated) return false;
+
+  const { valid, state: sanitized, errors } = validateFinanceState(newState);
+  if (!sanitized) {
+    console.error('[Sync] Cloud state failed validation:', errors);
+    return false;
+  }
+  if (errors.length > 0) {
+    console.warn('[Sync] Cloud state had validation warnings:', errors);
+  }
+
+  if (sanitized.lastUpdated > financeState.lastUpdated) {
+    financeState = sanitized;
     localStorage.setItem('nido_finance_state', JSON.stringify(financeState));
     updateUI();
     return true;
@@ -107,6 +123,53 @@ function initNavigation() {
 }
 
 // --- UI Rendering ---
+// --- Demo Mode Management ---
+function updateDemoUI() {
+  const banner = document.getElementById('demo-banner');
+  const badge = document.getElementById('demo-badge');
+  
+  if (financeState.isDemo) {
+    banner?.classList.remove('demo-hidden');
+    badge?.classList.remove('demo-hidden');
+  } else {
+    if (banner && !banner.classList.contains('demo-exit')) {
+      banner.classList.add('demo-hidden');
+    }
+    badge?.classList.add('demo-hidden');
+  }
+}
+
+function startRealMode(initialBudget) {
+  // Animate out the banner
+  const banner = document.getElementById('demo-banner');
+  if (banner) {
+    banner.classList.add('demo-exit');
+    banner.addEventListener('animationend', () => {
+      banner.classList.add('demo-hidden');
+      banner.classList.remove('demo-exit');
+    }, { once: true });
+  }
+
+  // Clear demo data and start fresh
+  financeState.transactions = [];
+  financeState.investments = [];
+  financeState.budgetLimit = initialBudget || 0;
+  financeState.isDemo = false;
+  
+  saveLocalState();
+  updateDemoUI();
+}
+
+function resetToDemo() {
+  financeState = { ...defaultSeedData, lastUpdated: Date.now() };
+  saveLocalState();
+  updateDemoUI();
+}
+
+// Expose for global access
+window.startRealMode = startRealMode;
+window.resetToDemo = resetToDemo;
+
 export function updateUI() {
   // 1. Calculate Balances
   const monthlyExpenses = financeState.transactions
@@ -166,6 +229,9 @@ export function updateUI() {
 
   // 6. Draw Dashboard Charts
   renderExpensesChart(financeState.transactions);
+
+  // 7. Update Demo mode visibility
+  updateDemoUI();
 }
 
 function renderTransactionList() {
@@ -194,7 +260,7 @@ function renderTransactionList() {
       : '<path fill="currentColor" d="M4 12l1.41 1.41L11 7.83V20h-2V7.83l-5.58 5.59L4 12l8-8-8 8z"/>'; // Up arrow for money going out
     
     return `
-      <div class="list-item" data-id="${t.id}">
+      <div class="list-item" data-id="${escapeHTML(t.id)}">
         <div class="list-item-left">
           <div class="item-icon-wrapper ${t.type}">
             <svg class="icon" viewBox="0 0 24 24">${iconPath}</svg>
@@ -206,11 +272,22 @@ function renderTransactionList() {
         </div>
         <div class="list-item-right">
           <div class="item-value ${classVal}">${symbol}${formatCurrency(t.amount)}</div>
-          <button class="btn-delete-item" onclick="window.deleteTransaction('${t.id}')">×</button>
+          <button class="btn-delete-item" data-delete-tx="${escapeHTML(t.id)}" aria-label="Eliminar">×</button>
         </div>
       </div>
     `;
   }).join('');
+
+  // Event delegation for transaction delete buttons
+  container.querySelectorAll('[data-delete-tx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-delete-tx');
+      if (confirm('¿Estás seguro de que deseas eliminar este movimiento?')) {
+        financeState.transactions = financeState.transactions.filter(t => t.id !== id);
+        saveLocalState();
+      }
+    });
+  });
 }
 
 function renderAssetList() {
@@ -219,11 +296,12 @@ function renderAssetList() {
   
   if (assets.length === 0) {
     container.innerHTML = `<div class="empty-state"><p>Agrega activos para rastrear tu portafolio.</p></div>`;
+    renderInvestmentsChart(assets);
     return;
   }
 
   container.innerHTML = assets.map(a => `
-    <div class="list-item" data-id="${a.id}">
+    <div class="list-item" data-id="${escapeHTML(a.id)}">
       <div class="list-item-left">
         <div class="item-icon-wrapper investment">
           <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
@@ -235,29 +313,30 @@ function renderAssetList() {
       </div>
       <div class="list-item-right">
         <div class="item-value investment">${formatCurrency(a.value)}</div>
-        <button class="btn-delete-item" onclick="window.deleteInvestment('${a.id}')">×</button>
+        <button class="btn-delete-item" data-delete-inv="${escapeHTML(a.id)}" aria-label="Eliminar">×</button>
       </div>
     </div>
   `).join('');
+
+  // Event delegation for investment delete buttons
+  container.querySelectorAll('[data-delete-inv]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-delete-inv');
+      if (confirm('¿Estás seguro de que deseas eliminar este activo de tu portafolio?')) {
+        financeState.investments = financeState.investments.filter(i => i.id !== id);
+        saveLocalState();
+      }
+    });
+  });
   
   renderInvestmentsChart(assets);
 }
 
 // --- Helpers ---
-function formatCurrency(val) {
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(val);
-}
-
 function isThisMonth(dateStr) {
   const today = new Date();
   const d = new Date(dateStr);
   return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
-}
-
-function escapeHTML(str) {
-  return str.replace(/[&<>'"]/g, 
-    tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-  );
 }
 
 // --- Form & Dialog Event Listeners ---
@@ -302,12 +381,16 @@ function initForms() {
     e.preventDefault();
     const type = document.querySelector('input[name="type"]:checked').value;
     const amount = Number(document.getElementById('tx-amount').value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert('Por favor ingresa un monto válido mayor a cero.');
+      return;
+    }
     const category = document.getElementById('tx-category').value;
     const description = document.getElementById('tx-description').value;
     const date = document.getElementById('tx-date').value;
     
     const newTx = {
-      id: document.getElementById('tx-id').value || 't_' + Math.random().toString(36).substr(2, 9),
+      id: document.getElementById('tx-id').value || generateId('t'),
       type,
       amount,
       category,
@@ -334,10 +417,14 @@ function initForms() {
     const symbol = document.getElementById('inv-symbol').value;
     const type = document.getElementById('inv-type').value;
     const value = Number(document.getElementById('inv-value').value);
+    if (!Number.isFinite(value) || value <= 0) {
+      alert('Por favor ingresa un monto válido mayor a cero.');
+      return;
+    }
     const performance = Number(document.getElementById('inv-performance').value || 5);
 
     const newInv = {
-      id: document.getElementById('inv-id').value || 'i_' + Math.random().toString(36).substr(2, 9),
+      id: document.getElementById('inv-id').value || generateId('i'),
       name,
       symbol,
       type,
@@ -359,6 +446,10 @@ function initForms() {
   document.getElementById('form-budget').addEventListener('submit', (e) => {
     e.preventDefault();
     const limit = Number(document.getElementById('budget-limit-input').value);
+    if (!Number.isFinite(limit) || limit <= 0) {
+      alert('Por favor ingresa un límite de presupuesto válido mayor a cero.');
+      return;
+    }
     financeState.budgetLimit = limit;
     saveLocalState();
     budgetDialog.close();
@@ -401,26 +492,14 @@ function initForms() {
   });
 }
 
-// Global functions for item deletion (registered on window for inline HTML onclick)
-window.deleteTransaction = function(id) {
-  if (confirm('¿Estás seguro de que deseas eliminar este movimiento?')) {
-    financeState.transactions = financeState.transactions.filter(t => t.id !== id);
-    saveLocalState();
-  }
-};
-
-window.deleteInvestment = function(id) {
-  if (confirm('¿Estás seguro de que deseas eliminar este activo de tu portafolio?')) {
-    financeState.investments = financeState.investments.filter(i => i.id !== id);
-    saveLocalState();
-  }
-};
+// Delete functions are now handled via event delegation in renderTransactionList/renderAssetList
 
 // --- Initialization ---
 document.addEventListener('DOMContentLoaded', () => {
   loadLocalState();
   initNavigation();
   initForms();
+  initOnboarding();
   updateUI();
   initSync(); // Setup cloud synchronization
   
@@ -433,3 +512,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// --- Onboarding Dialog Logic ---
+function initOnboarding() {
+  const onboardingDialog = document.getElementById('dialog-onboarding');
+  const btnStartReal = document.getElementById('btn-start-real');
+  const btnConfirmOnboarding = document.getElementById('btn-confirm-onboarding');
+  const btnCancelOnboarding = document.getElementById('btn-cancel-onboarding');
+  const btnCloseOnboarding = document.getElementById('btn-close-onboarding-dialog');
+
+  if (!onboardingDialog || !btnStartReal) return;
+
+  // Open onboarding dialog when clicking the banner CTA
+  btnStartReal.addEventListener('click', () => {
+    document.getElementById('onboarding-budget-input').value = '';
+    onboardingDialog.showModal();
+  });
+
+  // Confirm: start real mode
+  btnConfirmOnboarding.addEventListener('click', () => {
+    const budget = Number(document.getElementById('onboarding-budget-input').value) || 0;
+    startRealMode(budget);
+    onboardingDialog.close();
+  });
+
+  // Cancel / close
+  btnCancelOnboarding.addEventListener('click', () => onboardingDialog.close());
+  btnCloseOnboarding.addEventListener('click', () => onboardingDialog.close());
+}

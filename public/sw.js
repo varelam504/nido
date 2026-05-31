@@ -1,3 +1,5 @@
+// NOTE: For production builds, use vite-plugin-pwa to auto-generate the service worker
+// with hashed asset URLs instead of maintaining this list manually.
 const CACHE_NAME = 'nido-v1';
 const ASSETS = [
   '/',
@@ -6,6 +8,7 @@ const ASSETS = [
   '/main.js',
   '/charts.js',
   '/sync.js',
+  '/utils.js',
   '/logo.png',
   '/manifest.json'
 ];

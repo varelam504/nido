@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Nido - Tu Refugio Financiero</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="Nido es un gestor financiero personal PWA e inteligente. Presupuestos, gastos, ingresos e inversiones bajo tu propio control y 100% privado.">
+  <meta name="theme-color" content="#0a0f1d">
+  
+  <!-- Apple PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nido">
+  <link rel="apple-touch-icon" href="/logo.png">
+  
+  <!-- Manifest -->
+  <link rel="manifest" href="/manifest.json">
+  
+  <!-- Google Fonts - Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Google Identity Services (OAuth2 Client) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <!-- App Container -->
+  <div class="app-layout">
+    
+    <!-- Top Header -->
+    <header class="main-header">
+      <div class="brand">
+        <img src="/logo.png" alt="Nido Logo" class="brand-logo">
+        <div class="brand-text">
+          <h1>Nido</h1>
+          <span class="sub-text">Finanzas Personales</span>
+        </div>
+      </div>
+      
+      <!-- Sync Controls -->
+      <div class="sync-badge-container">
+        <button id="btn-sync-auth" class="btn btn-secondary btn-icon-text">
+          <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3zm-5.55-8h-2.9v3H8l4 4 4-4h-2.55z"/></svg>
+          <span id="sync-status-text">Conectar Google Drive</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Navigation (Desktop Top / Mobile Bottom) -->
+    <nav class="nav-bar">
+      <button class="nav-item active" data-tab="tab-dashboard" id="nav-btn-dashboard">
+        <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v6h-2v-6H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+        <span>Resumen</span>
+      </button>
+      <button class="nav-item" data-tab="tab-transactions" id="nav-btn-transactions">
+        <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+        <span>Historial</span>
+      </button>
+      <button class="nav-item" data-tab="tab-investments" id="nav-btn-investments">
+        <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6h-6z"/></svg>
+        <span>Inversiones</span>
+      </button>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="content-viewport">
+      
+      <!-- TAB: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <!-- Net Worth Card -->
+        <div class="card net-worth-card">
+          <div class="card-glow"></div>
+          <span class="card-label">Patrimonio Neto Total</span>
+          <h2 id="val-net-worth" class="val-currency">$0.00</h2>
+          <div class="stat-trend row">
+            <span class="trend-indicator up" id="net-worth-change">+0.0%</span>
+            <span class="sub-text">este mes</span>
+          </div>
+        </div>
+
+        <!-- Financial Summary Grid -->
+        <div class="summary-grid">
+          <div class="card summary-card income">
+            <span class="card-label">Ingresos del Mes</span>
+            <h3 id="val-monthly-income" class="val-currency">$0.00</h3>
+          </div>
+          <div class="card summary-card expenses">
+            <span class="card-label">Gastos del Mes</span>
+            <h3 id="val-monthly-expenses" class="val-currency">$0.00</h3>
+          </div>
+        </div>
+
+        <!-- Budget & Goal Progress Card -->
+        <div class="card budget-card">
+          <div class="row row-between mb-sm">
+            <span class="card-label">Límite de Presupuesto Mensual</span>
+            <button id="btn-edit-budget" class="btn btn-text">Editar Límite</button>
+          </div>
+          <div class="row row-between mb-xs">
+            <span id="budget-progress-text" class="text-semibold">Gastado: $0.00 / Límite: $0.00</span>
+            <span id="budget-pct" class="text-highlight">0%</span>
+          </div>
+          <div class="progress-bar-container">
+            <div id="budget-progress-fill" class="progress-bar-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Charts Dashboard -->
+        <div class="card chart-card">
+          <div class="row row-between mb-md">
+            <h3>Distribución de Gastos</h3>
+            <span class="sub-text">este mes</span>
+          </div>
+          <div class="chart-container">
+            <svg id="expenses-pie-chart" viewBox="0 0 200 200">
+              <!-- Dynamically populated via charts.js -->
+            </svg>
+            <div id="chart-legend" class="chart-legend"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: TRANSACTIONS -->
+      <section id="tab-transactions" class="tab-panel">
+        <div class="section-header row row-between mb-md">
+          <h2>Historial de Movimientos</h2>
+          <button id="btn-add-transaction" class="btn btn-primary btn-icon-text">
+            <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <span>Nuevo Movimiento</span>
+          </button>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="filter-bar row mb-md">
+          <button class="filter-chip active" data-filter="all">Todos</button>
+          <button class="filter-chip" data-filter="income">Ingresos</button>
+          <button class="filter-chip" data-filter="expense">Gastos</button>
+        </div>
+
+        <!-- Transactions List -->
+        <div id="transactions-list-container" class="list-container">
+          <!-- Dynamically populated -->
+          <div class="empty-state">
+            <p>Aún no has registrado movimientos este mes.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: INVESTMENTS -->
+      <section id="tab-investments" class="tab-panel">
+        <div class="section-header row row-between mb-md">
+          <h2>Portafolio de Inversiones</h2>
+          <button id="btn-add-investment" class="btn btn-primary btn-icon-text">
+            <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <span>Nuevo Activo</span>
+          </button>
+        </div>
+
+        <!-- Investment Allocation Chart Card -->
+        <div class="card chart-card mb-md">
+          <h3>Distribución del Portafolio</h3>
+          <div class="chart-container row-mobile">
+            <svg id="investments-doughnut-chart" viewBox="0 0 200 200" style="max-width: 160px;">
+              <!-- Dynamically populated -->
+            </svg>
+            <div id="investments-legend" class="chart-legend"></div>
+          </div>
+        </div>
+
+        <!-- Assets List -->
+        <div id="investments-list-container" class="list-container">
+          <!-- Dynamically populated -->
+          <div class="empty-state">
+            <p>Agrega activos (acciones, criptomonedas, plazo fijo) para rastrear tu portafolio.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- NATIVE MODAL DIALOGS -->
+
+  <!-- Modal: Add Transaction -->
+  <dialog id="dialog-transaction" class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header row row-between">
+        <h3 id="transaction-modal-title">Nuevo Movimiento</h3>
+        <button class="btn-close" id="btn-close-transaction-dialog">×</button>
+      </div>
+      <form id="form-transaction" class="modal-body">
+        <input type="hidden" id="tx-id">
+        
+        <div class="form-group row-toggle mb-md">
+          <input type="radio" id="tx-type-expense" name="type" value="expense" checked>
+          <label for="tx-type-expense">Gasto</label>
+          
+          <input type="radio" id="tx-type-income" name="type" value="income">
+          <label for="tx-type-income">Ingreso</label>
+        </div>
+
+        <div class="form-group mb-md">
+          <label for="tx-amount">Monto ($)</label>
+          <input type="number" step="0.01" id="tx-amount" placeholder="0.00" required>
+        </div>
+
+        <div class="form-group mb-md">
+          <label for="tx-category">Categoría</label>
+          <select id="tx-category" required>
+            <!-- Expense categories by default -->
+            <option value="Comida">Comida y Restaurantes</option>
+            <option value="Vivienda">Vivienda y Servicios</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Suscripciones">Suscripciones / Apps</option>
+            <option value="Entretenimiento">Entretenimiento / Ocio</option>
+            <option value="Salud">Salud y Cuidado</option>
+            <option value="Otros">Otros</option>
+          </select>
+        </div>
+
+        <div class="form-group mb-md">
+          <label for="tx-description">Descripción / Comercio</label>
+          <input type="text" id="tx-description" placeholder="Ej. Supermercado, Netflix..." required>
+        </div>
+
+        <div class="form-group mb-lg">
+          <label for="tx-date">Fecha</label>
+          <input type="date" id="tx-date" required>
+        </div>
+
+        <div class="row row-end gap-sm">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-tx">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal: Add Investment -->
+  <dialog id="dialog-investment" class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header row row-between">
+        <h3 id="investment-modal-title">Agregar Activo</h3>
+        <button class="btn-close" id="btn-close-investment-dialog">×</button>
+      </div>
+      <form id="form-investment" class="modal-body">
+        <input type="hidden" id="inv-id">
+
+        <div class="form-group mb-md">
+          <label for="inv-name">Nombre del Activo</label>
+          <input type="text" id="inv-name" placeholder="Ej. Acciones Apple, Bitcoin, Plazo Fijo..." required>
+        </div>
+
+        <div class="form-group mb-md">
+          <label for="inv-symbol">Tícker / Abreviación</label>
+          <input type="text" id="inv-symbol" placeholder="Ej. AAPL, BTC, PF..." required>
+        </div>
+
+        <div class="form-group mb-md">
+          <label for="inv-type">Tipo de Activo</label>
+          <select id="inv-type" required>
+            <option value="Acciones">Acciones / ETFs</option>
+            <option value="Cripto">Criptomonedas</option>
+            <option value="Efectivo">Efectivo / Cuenta de Ahorro</option>
+            <option value="Renta Fija">Renta Fija / Bonos</option>
+            <option value="Otros">Otros / Real Estate</option>
+          </select>
+        </div>
+
+        <div class="form-group mb-md">
+          <label for="inv-value">Monto Invertido ($)</label>
+          <input type="number" step="0.01" id="inv-value" placeholder="0.00" required>
+        </div>
+
+        <div class="form-group mb-lg">
+          <label for="inv-performance">Rendimiento Estimado Anual (%)</label>
+          <input type="number" step="0.1" id="inv-performance" placeholder="Ej. 8.5" defaultValue="5">
+        </div>
+
+        <div class="row row-end gap-sm">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-inv">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal: Edit Budget -->
+  <dialog id="dialog-budget" class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header row row-between">
+        <h3>Límite de Presupuesto</h3>
+        <button class="btn-close" id="btn-close-budget-dialog">×</button>
+      </div>
+      <form id="form-budget" class="modal-body">
+        <div class="form-group mb-lg">
+          <label for="budget-limit-input">Presupuesto Mensual Máximo ($)</label>
+          <input type="number" step="10" id="budget-limit-input" placeholder="0.00" required>
+        </div>
+        <div class="row row-end gap-sm">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-budget">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Actualizar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Scripts -->
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
